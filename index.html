@@ -2,78 +2,113 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>本物のFirebase LINE風チャット</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>City Builder Online</title>
     <style>
-        body { font-family: 'Helvetica Neue', Arial, sans-serif; margin: 0; background-color: #eef1f4; display: flex; justify-content: center; align-items: center; height: 100vh; }
-        .app-container { display: flex; width: 800px; height: 600px; background: white; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); overflow: hidden; }
+        /* スマホ・アプリ風のデザイン */
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; margin: 0; background-color: #f0f2f5; color: #333; overflow: hidden; }
+        .screen { display: none; height: 100vh; flex-direction: column; }
+        .active { display: flex; }
         
-        /* サイドバー */
-        .sidebar { width: 30%; background: #2f3e46; color: white; display: flex; flex-direction: column; }
-        .my-profile { padding: 20px; background: #243036; border-bottom: 1px solid #3a4f59; font-size: 14px; }
-        .my-id { color: #84a59d; font-family: monospace; font-size: 12px; margin-top: 5px; }
-        .chat-list { flex: 1; overflow-y: auto; }
-        .chat-item { padding: 15px 20px; cursor: pointer; border-bottom: 1px solid #3a4f59; transition: background 0.2s; display: flex; justify-content: space-between; align-items: center; }
-        .chat-item:hover { background: #354a54; }
-        .chat-item.active { background: #00a8ff; }
-        .badge { background: #e84118; color: white; padding: 2px 6px; border-radius: 10px; font-size: 11px; }
-
-        /* メインチャット */
-        .main-chat { width: 70%; display: flex; flex-direction: column; background: #7494aa; }
-        .chat-header { padding: 15px 20px; background: white; border-bottom: 1px solid #dcdde1; font-weight: bold; color: #2f3640; }
-        .timeline { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+        /* ヘッダー */
+        .header { background: #2c3e50; color: white; padding: 15px; text-align: center; font-weight: bold; font-size: 18px; display: flex; justify-content: space-between; align-items: center;}
         
-        /* 吹き出し */
-        .msg-row { display: flex; flex-direction: column; max-width: 70%; }
-        .msg-row.me { align-self: flex-end; align-items: flex-end; }
-        .msg-row.other { align-self: flex-start; align-items: flex-start; }
-        .sender-name { font-size: 11px; color: #f5f6fa; margin-bottom: 3px; }
-        .msg-row.me .sender-name { color: #243036; }
-        .msg-text { padding: 10px 14px; border-radius: 15px; font-size: 14px; word-break: break-all; }
-        .me .msg-text { background-color: #5cff7a; color: #1c1e21; border-bottom-right-radius: 2px; }
-        .other .msg-text { background-color: white; color: #1c1e21; border-bottom-left-radius: 2px; }
+        /* ボタン類 */
+        .btn { background: #3498db; color: white; border: none; padding: 12px 20px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; width: 90%; margin: 10px auto; display: block; text-align: center;}
+        .btn:active { background: #2980b9; }
+        .btn-small { width: auto; padding: 8px 12px; font-size: 14px; margin: 0; }
+        .btn-green { background: #2ecc71; }
+        .btn-red { background: #e74c3c; }
 
-        /* 入力エリア */
-        .input-area { display: flex; padding: 15px; background: white; border-top: 1px solid #dcdde1; }
-        .input-area input { flex: 1; border: 1px solid #ccd0d5; border-radius: 20px; padding: 10px 15px; font-size: 14px; outline: none; }
-        .input-area button { background: #00a8ff; color: white; border: none; border-radius: 20px; padding: 0 20px; margin-left: 10px; font-weight: bold; cursor: pointer; }
+        /* タイトル画面・リスト */
+        .container { padding: 20px; overflow-y: auto; flex: 1; }
+        .profile-box { background: white; padding: 15px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .info-text { font-size: 14px; color: #7f8c8d; margin: 5px 0; }
+
+        /* ゲーム画面（2ペイン構成） */
+        .game-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        
+        /* 都市ステータスエリア */
+        .city-stats { background: #ecf0f1; padding: 15px; border-bottom: 2px solid #bdc3c7; display: flex; justify-content: space-around; font-size: 18px; font-weight: bold;}
+        .actions { padding: 10px; background: white; display: flex; gap: 10px; overflow-x: auto; }
+        
+        /* チャットエリア */
+        .chat-timeline { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: #fff; }
+        .msg { max-width: 80%; padding: 10px 14px; border-radius: 15px; font-size: 14px; word-wrap: break-word; }
+        .msg.me { align-self: flex-end; background: #3498db; color: white; border-bottom-right-radius: 2px; }
+        .msg.other { align-self: flex-start; background: #ecf0f1; color: #333; border-bottom-left-radius: 2px; }
+        .msg-sender { font-size: 11px; margin-bottom: 4px; opacity: 0.8; }
+        
+        /* 固定の操作バー */
+        .bottom-bar { background: #fff; border-top: 1px solid #ddd; padding: 10px; display: flex; justify-content: space-around; }
     </style>
 </head>
 <body>
 
-    <div class="app-container">
-        <div class="sidebar">
-            <div class="my-profile">
-                <div><b>名前:</b> <span id="display-my-name">設定中...</span></div>
-                <div class="my-id">あなたのID: <span id="display-my-id">...</span></div>
-            </div>
-            <div class="chat-list">
-                <div class="chat-item active" onclick="switchChat('group_main', '👥 みんなのグループルーム')" id="list-group_main">
-                    <span>👥 全体グループ</span>
-                    <span class="badge">GROUP</span>
-                </div>
-                <div class="chat-item" onclick="promptPrivateChat()" id="list-private">
-                    <span>💬 個人のIDを指定する</span>
-                    <span class="badge" style="background:#718093;">1対1</span>
+    <div id="home-screen" class="screen active">
+        <div class="header">🏠 ホーム</div>
+        <div class="container">
+            <div class="profile-box">
+                <h3>👤 プロフィール</h3>
+                <p>名前: <b id="display-name"></b> <button class="btn btn-small" onclick="changeName()">変更</button></p>
+                <p class="info-text">ID: <span id="display-id"></span></p>
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn btn-small btn-green" onclick="copyId()">IDをコピー</button>
+                    <button class="btn btn-small btn-red" onclick="changeId()">IDを変更</button>
                 </div>
             </div>
+
+            <button class="btn" onclick="showScreen('create-room-screen')">🌍 新しいワールドで部屋を作る</button>
+            <button class="btn btn-green" onclick="promptJoinRoom()">🔍 既存の部屋(ID)に参加する</button>
+        </div>
+    </div>
+
+    <div id="create-room-screen" class="screen">
+        <div class="header">
+            <button class="btn-small" onclick="showScreen('home-screen')">戻る</button>
+            ワールド作成
+            <div></div>
+        </div>
+        <div class="container">
+            <h3>作成モードを選択</h3>
+            <button class="btn" onclick="createRoom(true)">✨ 全く新しいワールドを作る</button>
+            <hr style="margin: 20px 0;">
+            <h3>ローカル保存されたワールドから開始</h3>
+            <div id="local-worlds-list">
+                </div>
+        </div>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div class="header">
+            <button class="btn-small btn-red" onclick="leaveRoom()">退出</button>
+            <span id="room-title">部屋名</span>
+            <button class="btn-small btn-green" onclick="copyRoomId()">部屋ID共有</button>
+        </div>
+        
+        <div class="game-area">
+            <div class="city-stats">
+                <div>💰 資金: <span id="stat-funds">0</span></div>
+                <div>👥 人口: <span id="stat-pop">0</span></div>
+            </div>
+            
+            <div class="actions">
+                <button class="btn btn-small" onclick="cityAction('work')">⛏️ 働く (+10資金)</button>
+                <button class="btn btn-small btn-green" onclick="cityAction('build')">🏠 家を建てる (100資金必要)</button>
+            </div>
+
+            <div class="chat-timeline" id="timeline"></div>
         </div>
 
-        <div class="main-chat">
-            <div class="chat-header" id="chat-title">👥 みんなのグループルーム</div>
-            <div class="timeline" id="chat-timeline"></div>
-            <div class="input-area">
-                <input type="text" id="message-input" placeholder="メッセージを入力..." onkeydown="if(event.key==='Enter') sendMsg()">
-                <button onclick="sendMsg()">送信</button>
-            </div>
+        <div class="bottom-bar">
+            <button class="btn" style="margin:0;" onclick="promptChat()">💬 メッセージを送信</button>
         </div>
     </div>
 
     <script type="module">
-        // Firebase公式から必要なパーツ（AppとDatabase）をインポート
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
-        import { getDatabase, ref, push, onChildAdded } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-database.js";
+        import { getDatabase, ref, push, set, get, onChildAdded, onValue } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-database.js";
 
-        // あなたの登録情報
         const firebaseConfig = {
             apiKey: "AIzaSyDOJMMM9mlLPv-v-FY38NgyEn197HfuNz8",
             authDomain: "project-3274200529122638548.firebaseapp.com",
@@ -83,94 +118,214 @@
             appId: "1:307664229113:web:bfc65e0cada6904fdc4828"
         };
 
-        // Firebaseの起動
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
 
-        // --- ユーザー情報の生成 ---
-        // 開くたびにランダムな固定ユーザーIDと名前を作る（簡易仕様）
-        const myId = "user_" + Math.floor(Math.random() * 9000 + 1000);
-        const myName = prompt("あなたの表示名を入力してください", "匿名ユーザー") || "名無しさん";
+        // --- ローカルストレージ（プロフィール管理） ---
+        let myId = localStorage.getItem('myId');
+        if (!myId) {
+            myId = "user_" + Math.floor(Math.random() * 90000 + 10000);
+            localStorage.setItem('myId', myId);
+        }
+        let myName = localStorage.getItem('myName') || "名無し市長";
 
-        document.getElementById('display-my-name').textContent = myName;
-        document.getElementById('display-my-id').textContent = myId;
+        function updateProfileUI() {
+            document.getElementById('display-name').textContent = myName;
+            document.getElementById('display-id').textContent = myId;
+            renderLocalWorlds();
+        }
 
-        // チャット状態の管理
-        let currentChatId = "group_main"; 
-        let unsubscribeCurrentLog = null; // 古いリスナーを解除用
+        window.changeName = () => {
+            const newName = prompt("新しい名前を入力してください:", myName);
+            if (newName) {
+                myName = newName;
+                localStorage.setItem('myName', myName);
+                updateProfileUI();
+            }
+        };
+
+        window.copyId = () => {
+            navigator.clipboard.writeText(myId);
+            alert("IDをコピーしました: " + myId);
+        };
+
+        window.changeId = async () => {
+            const newId = prompt("希望する新しいIDを入力してください（半角英数字）:");
+            if (!newId || newId === myId) return;
+            
+            // FirebaseでIDが使われているかチェック
+            const snapshot = await get(ref(db, 'users/' + newId));
+            if (snapshot.exists()) {
+                alert("そのIDは既に誰かに使われています！");
+            } else {
+                myId = newId;
+                localStorage.setItem('myId', myId);
+                // 簡易的にID予約として保存
+                set(ref(db, 'users/' + myId), { name: myName });
+                updateProfileUI();
+                alert("IDを変更しました！");
+            }
+        };
 
         // --- 画面切り替え ---
-        window.switchChat = function(chatId, title) {
-            currentChatId = chatId;
-            document.getElementById('chat-title').textContent = title;
-            document.getElementById('chat-timeline').innerHTML = ""; // 画面クリア
+        window.showScreen = (screenId) => {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        };
+
+        // --- ワールド・部屋管理 ---
+        let currentRoomId = null;
+        let cityData = { funds: 0, pop: 0 }; // ローカル上の都市データ
+
+        function renderLocalWorlds() {
+            const worlds = JSON.parse(localStorage.getItem('myWorlds')) || {};
+            const list = document.getElementById('local-worlds-list');
+            list.innerHTML = "";
+            for (let id in worlds) {
+                const btn = document.createElement('button');
+                btn.className = "btn btn-small";
+                btn.textContent = `📁 ${worlds[id].name} (${id})`;
+                btn.onclick = () => createRoom(false, id, worlds[id]);
+                list.appendChild(btn);
+            }
+            if(Object.keys(worlds).length === 0) {
+                list.innerHTML = "<p class='info-text'>保存されたワールドはありません</p>";
+            }
+        }
+
+        window.createRoom = (isNew, loadId = null, loadData = null) => {
+            let roomId, worldName;
             
-            // データベースの監視を開始
-            listenToChat(chatId);
+            if (isNew) {
+                worldName = prompt("新しいワールドの名前を入力してください:", "はじまりの街");
+                if (!worldName) return;
+                roomId = "room_" + Math.floor(Math.random() * 90000);
+                cityData = { funds: 100, pop: 2 }; // 初期ステータス
+                
+                // ローカルストレージに新しいワールドを保存
+                const worlds = JSON.parse(localStorage.getItem('myWorlds')) || {};
+                worlds[roomId] = { name: worldName, funds: cityData.funds, pop: cityData.pop };
+                localStorage.setItem('myWorlds', JSON.stringify(worlds));
+            } else {
+                roomId = loadId;
+                worldName = loadData.name;
+                cityData = loadData; // ローカルのデータを引き継ぐ
+            }
+
+            // Firebase上にワールドデータをセット
+            set(ref(db, `rooms/${roomId}/info`), { name: worldName });
+            set(ref(db, `rooms/${roomId}/city`), cityData);
+
+            joinRoom(roomId, worldName);
+        };
+
+        window.promptJoinRoom = async () => {
+            const roomId = prompt("参加する部屋のIDを入力してください:");
+            if (!roomId) return;
+
+            const snapshot = await get(ref(db, `rooms/${roomId}/info`));
+            if (snapshot.exists()) {
+                joinRoom(roomId, snapshot.val().name);
+            } else {
+                alert("その部屋は見つかりませんでした。");
+            }
+        };
+
+        window.copyRoomId = () => {
+            navigator.clipboard.writeText(currentRoomId);
+            alert("部屋IDをコピーしました: " + currentRoomId);
         }
 
-        // 1対1チャットを始めるときに相手のIDを入力させる
-        window.promptPrivateChat = function() {
-            const targetId = prompt("話したい相手の「ユーザーID（例: user_1234）」を入力してください");
-            if (!targetId) return;
-
-            // 個人チャット用の部屋IDを作る（お互いのIDを並び替えて合体させ、共通の部屋にする）
-            const privateRoomId = [myId, targetId].sort().join("_to_");
-            switchChat(privateRoomId, `💬 個人チャット: ${targetId} さん`);
+        window.leaveRoom = () => {
+            currentRoomId = null;
+            document.getElementById('timeline').innerHTML = "";
+            showScreen('home-screen');
         }
 
-        // --- データベースからメッセージを受け取る ---
-        function listenToChat(chatId) {
-            // Firebase上の「chats/部屋ID」という場所を指さす
-            const chatRef = ref(db, 'chats/' + chatId);
+        // --- ゲームメイン処理 ---
+        function joinRoom(roomId, roomName) {
+            currentRoomId = roomId;
+            document.getElementById('room-title').textContent = roomName;
+            showScreen('game-screen');
 
-            // その部屋に新しいメッセージ（Child）が追加されたら、リアルタイムに実行する
+            // 1. チャットの同期
+            const chatRef = ref(db, `rooms/${roomId}/chat`);
             onChildAdded(chatRef, (snapshot) => {
-                const data = snapshot.val();
-                renderSingleMessage(data);
+                const msg = snapshot.val();
+                const timeline = document.getElementById('timeline');
+                const div = document.createElement('div');
+                div.className = `msg ${msg.senderId === myId ? 'me' : 'other'}`;
+                div.innerHTML = `<div class="msg-sender">${msg.senderName}</div>${msg.text}`;
+                timeline.appendChild(div);
+                timeline.scrollTop = timeline.scrollHeight;
             });
+
+            // 2. 都市ステータスの同期
+            const cityRef = ref(db, `rooms/${roomId}/city`);
+            onValue(cityRef, (snapshot) => {
+                if (snapshot.exists()) {
+                    cityData = snapshot.val();
+                    document.getElementById('stat-funds').textContent = cityData.funds;
+                    document.getElementById('stat-pop').textContent = cityData.pop;
+                    
+                    // ローカルストレージも更新しておく
+                    const worlds = JSON.parse(localStorage.getItem('myWorlds')) || {};
+                    if(worlds[roomId]) {
+                        worlds[roomId].funds = cityData.funds;
+                        worlds[roomId].pop = cityData.pop;
+                        localStorage.setItem('myWorlds', JSON.stringify(worlds));
+                    }
+                }
+            });
+
+            // 参加メッセージ
+            push(chatRef, { senderId: "system", senderName: "SYSTEM", text: `${myName} が都市に降り立ちました！` });
         }
 
-        // 画面に1つのメッセージを描画する
-        function renderSingleMessage(msg) {
-            const timeline = document.getElementById('chat-timeline');
-            const row = document.createElement('div');
+        // --- アクション（アラート入力と都市開発） ---
+        window.promptChat = () => {
+            // ご要望の「アラートみたいな感じで入力」
+            const text = prompt("チャットを送信:");
+            if (text && currentRoomId) {
+                push(ref(db, `rooms/${currentRoomId}/chat`), {
+                    senderId: myId,
+                    senderName: myName,
+                    text: text
+                });
+            }
+        };
+
+        window.cityAction = (type) => {
+            if (!currentRoomId) return;
+
+            let logMsg = "";
+            if (type === 'work') {
+                cityData.funds += 10;
+                logMsg = `${myName} が働いて 資金+10！`;
+            } else if (type === 'build') {
+                if (cityData.funds >= 100) {
+                    cityData.funds -= 100;
+                    cityData.pop += 10;
+                    logMsg = `🏠 ${myName} が家を建てた！ (人口+10)`;
+                } else {
+                    alert("資金が足りません！");
+                    return;
+                }
+            }
+
+            // Firebaseに新しい都市データを上書き保存（同期される）
+            set(ref(db, `rooms/${currentRoomId}/city`), cityData);
             
-            // 自分が送ったものか、相手が送ったものかで左右を分ける
-            const isMe = msg.senderId === myId;
-            row.className = `msg-row ${isMe ? 'me' : 'other'}`;
-            
-            row.innerHTML = `
-                <div class="sender-name">${msg.senderName} (${msg.senderId})</div>
-                <div class="msg-text">${msg.text}</div>
-            `;
-            timeline.appendChild(row);
-            timeline.scrollTop = timeline.scrollHeight; // 自動スクロール
-        }
+            // 行動をチャットにも流す
+            push(ref(db, `rooms/${currentRoomId}/chat`), {
+                senderId: "system",
+                senderName: "CITY LOG",
+                text: logMsg
+            });
+        };
 
-        // --- メッセージを送信する（Firebaseへ書き込む） ---
-        window.sendMsg = function() {
-            const input = document.getElementById('message-input');
-            const text = input.value.trim();
-            if (!text) return;
-
-            // 送信するデータの塊
-            const messageData = {
-                senderId: myId,
-                senderName: myName,
-                text: text,
-                timestamp: Date.now()
-            };
-
-            // Firebaseの現在の部屋（chats/部屋ID）にデータをシュッと投げ込む（push）
-            const chatRef = ref(db, 'chats/' + currentChatId);
-            push(chatRef, messageData);
-
-            input.value = "";
-        }
-
-        // 起動時に、最初の全体グループの監視をスタート
-        switchChat('group_main', '👥 みんなのグループルーム');
+        // 起動時の初期化
+        updateProfileUI();
     </script>
 </body>
 </html>
