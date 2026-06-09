@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>本物のFirebase LINE風チャット</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; margin: 0; background-color: #eef1f4; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .app-container { display: flex; width: 800px; height: 600px; background: white; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); overflow: hidden; }
+        
+        /* サイドバー */
+        .sidebar { width: 30%; background: #2f3e46; color: white; display: flex; flex-direction: column; }
+        .my-profile { padding: 20px; background: #243036; border-bottom: 1px solid #3a4f59; font-size: 14px; }
+        .my-id { color: #84a59d; font-family: monospace; font-size: 12px; margin-top: 5px; }
+        .chat-list { flex: 1; overflow-y: auto; }
+        .chat-item { padding: 15px 20px; cursor: pointer; border-bottom: 1px solid #3a4f59; transition: background 0.2s; display: flex; justify-content: space-between; align-items: center; }
+        .chat-item:hover { background: #354a54; }
+        .chat-item.active { background: #00a8ff; }
+        .badge { background: #e84118; color: white; padding: 2px 6px; border-radius: 10px; font-size: 11px; }
+
+        /* メインチャット */
+        .main-chat { width: 70%; display: flex; flex-direction: column; background: #7494aa; }
+        .chat-header { padding: 15px 20px; background: white; border-bottom: 1px solid #dcdde1; font-weight: bold; color: #2f3640; }
+        .timeline { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+        
+        /* 吹き出し */
+        .msg-row { display: flex; flex-direction: column; max-width: 70%; }
+        .msg-row.me { align-self: flex-end; align-items: flex-end; }
+        .msg-row.other { align-self: flex-start; align-items: flex-start; }
+        .sender-name { font-size: 11px; color: #f5f6fa; margin-bottom: 3px; }
+        .msg-row.me .sender-name { color: #243036; }
+        .msg-text { padding: 10px 14px; border-radius: 15px; font-size: 14px; word-break: break-all; }
+        .me .msg-text { background-color: #5cff7a; color: #1c1e21; border-bottom-right-radius: 2px; }
+        .other .msg-text { background-color: white; color: #1c1e21; border-bottom-left-radius: 2px; }
+
+        /* 入力エリア */
+        .input-area { display: flex; padding: 15px; background: white; border-top: 1px solid #dcdde1; }
+        .input-area input { flex: 1; border: 1px solid #ccd0d5; border-radius: 20px; padding: 10px 15px; font-size: 14px; outline: none; }
+        .input-area button { background: #00a8ff; color: white; border: none; border-radius: 20px; padding: 0 20px; margin-left: 10px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <div class="sidebar">
+            <div class="my-profile">
+                <div><b>名前:</b> <span id="display-my-name">設定中...</span></div>
+                <div class="my-id">あなたのID: <span id="display-my-id">...</span></div>
+            </div>
+            <div class="chat-list">
+                <div class="chat-item active" onclick="switchChat('group_main', '👥 みんなのグループルーム')" id="list-group_main">
+                    <span>👥 全体グループ</span>
+                    <span class="badge">GROUP</span>
+                </div>
+                <div class="chat-item" onclick="promptPrivateChat()" id="list-private">
+                    <span>💬 個人のIDを指定する</span>
+                    <span class="badge" style="background:#718093;">1対1</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-chat">
+            <div class="chat-header" id="chat-title">👥 みんなのグループルーム</div>
+            <div class="timeline" id="chat-timeline"></div>
+            <div class="input-area">
+                <input type="text" id="message-input" placeholder="メッセージを入力..." onkeydown="if(event.key==='Enter') sendMsg()">
+                <button onclick="sendMsg()">送信</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // Firebase公式から必要なパーツ（AppとDatabase）をインポート
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+        import { getDatabase, ref, push, onChildAdded } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-database.js";
+
+        // あなたの登録情報
+        const firebaseConfig = {
+            apiKey: "AIzaSyDOJMMM9mlLPv-v-FY38NgyEn197HfuNz8",
+            authDomain: "project-3274200529122638548.firebaseapp.com",
+            projectId: "project-3274200529122638548",
+            storageBucket: "project-3274200529122638548.firebasestorage.app",
+            messagingSenderId: "307664229113",
+            appId: "1:307664229113:web:bfc65e0cada6904fdc4828"
+        };
+
+        // Firebaseの起動
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // --- ユーザー情報の生成 ---
+        // 開くたびにランダムな固定ユーザーIDと名前を作る（簡易仕様）
+        const myId = "user_" + Math.floor(Math.random() * 9000 + 1000);
+        const myName = prompt("あなたの表示名を入力してください", "匿名ユーザー") || "名無しさん";
+
+        document.getElementById('display-my-name').textContent = myName;
+        document.getElementById('display-my-id').textContent = myId;
+
+        // チャット状態の管理
+        let currentChatId = "group_main"; 
+        let unsubscribeCurrentLog = null; // 古いリスナーを解除用
+
+        // --- 画面切り替え ---
+        window.switchChat = function(chatId, title) {
+            currentChatId = chatId;
+            document.getElementById('chat-title').textContent = title;
+            document.getElementById('chat-timeline').innerHTML = ""; // 画面クリア
+            
+            // データベースの監視を開始
+            listenToChat(chatId);
+        }
+
+        // 1対1チャットを始めるときに相手のIDを入力させる
+        window.promptPrivateChat = function() {
+            const targetId = prompt("話したい相手の「ユーザーID（例: user_1234）」を入力してください");
+            if (!targetId) return;
+
+            // 個人チャット用の部屋IDを作る（お互いのIDを並び替えて合体させ、共通の部屋にする）
+            const privateRoomId = [myId, targetId].sort().join("_to_");
+            switchChat(privateRoomId, `💬 個人チャット: ${targetId} さん`);
+        }
+
+        // --- データベースからメッセージを受け取る ---
+        function listenToChat(chatId) {
+            // Firebase上の「chats/部屋ID」という場所を指さす
+            const chatRef = ref(db, 'chats/' + chatId);
+
+            // その部屋に新しいメッセージ（Child）が追加されたら、リアルタイムに実行する
+            onChildAdded(chatRef, (snapshot) => {
+                const data = snapshot.val();
+                renderSingleMessage(data);
+            });
+        }
+
+        // 画面に1つのメッセージを描画する
+        function renderSingleMessage(msg) {
+            const timeline = document.getElementById('chat-timeline');
+            const row = document.createElement('div');
+            
+            // 自分が送ったものか、相手が送ったものかで左右を分ける
+            const isMe = msg.senderId === myId;
+            row.className = `msg-row ${isMe ? 'me' : 'other'}`;
+            
+            row.innerHTML = `
+                <div class="sender-name">${msg.senderName} (${msg.senderId})</div>
+                <div class="msg-text">${msg.text}</div>
+            `;
+            timeline.appendChild(row);
+            timeline.scrollTop = timeline.scrollHeight; // 自動スクロール
+        }
+
+        // --- メッセージを送信する（Firebaseへ書き込む） ---
+        window.sendMsg = function() {
+            const input = document.getElementById('message-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            // 送信するデータの塊
+            const messageData = {
+                senderId: myId,
+                senderName: myName,
+                text: text,
+                timestamp: Date.now()
+            };
+
+            // Firebaseの現在の部屋（chats/部屋ID）にデータをシュッと投げ込む（push）
+            const chatRef = ref(db, 'chats/' + currentChatId);
+            push(chatRef, messageData);
+
+            input.value = "";
+        }
+
+        // 起動時に、最初の全体グループの監視をスタート
+        switchChat('group_main', '👥 みんなのグループルーム');
+    </script>
+</body>
+</html>
